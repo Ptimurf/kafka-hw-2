@@ -1,0 +1,81 @@
+version: '3'
+services:
+  #Zookeper
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.0.1
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+  #First kafka broker
+  kafka1:
+    image: confluentinc/cp-kafka:7.0.1
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka1:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    ports:
+      - "9092:9092"
+    healthcheck:
+      test: kafka-topics --bootstrap-server kafka1:9092 --list
+      interval: 1s
+      timeout: 20s
+      retries: 20
+  #Second kafka broker
+  kafka2:
+    image: confluentinc/cp-kafka:7.0.1
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 2
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka2:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    ports:
+      - "9093:9093"
+    healthcheck:
+      test: kafka-topics --bootstrap-server kafka2:9093 --list
+      interval: 1s
+      timeout: 20s
+      retries: 20
+  #Init kafka topics
+  kafka-init-topics:
+    image: confluentinc/cp-kafka:7.0.1
+    depends_on:
+      kafka1:
+        condition: service_healthy
+      kafka2:
+        condition: service_healthy
+    command: >
+      bash -c "/bin/kafka-topics --create --topic messages --bootstrap-server kafka1:9092 --partitions 2 --replication-factor 2 
+      && /bin/kafka-topics --create --topic filtered_messages --bootstrap-server kafka1:9092 --partitions 2 --replication-factor 2
+      && /bin/kafka-topics --create --topic blocked_users --bootstrap-server kafka1:9092 --partitions 2 --replication-factor 2
+      && /bin/kafka-topics --create --topic aggregated_blocked_users --bootstrap-server kafka1:9092 --partitions 2 --replication-factor 2
+      && /bin/kafka-topics --create --topic blocked_words --bootstrap-server kafka1:9092 --partitions 2 --replication-factor 2"
+    restart: "no"
+  ui:
+    image: provectuslabs/kafka-ui:v0.7.0
+    depends_on:
+      - zookeeper
+      - kafka1
+      - kafka2
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAP_SERVERS: kafka1:9092;kafka2:9093
+  #HW app
+  my-app:
+    build:
+      dockerfile: ./Dockerfile
+      context: .
+    depends_on:
+      - kafka1
+      - kafka2
+      - kafka-init-topics
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka1:9092,kafka2:9093

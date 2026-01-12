@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: hw-2
+
+kafka:
+  servers: ${KAFKA_BOOTSTRAP_SERVERS}

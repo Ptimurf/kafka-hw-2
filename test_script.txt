@@ -1,0 +1,62 @@
+// Go to container
+
+docker exec -t -i kafka-hw-2-kafka2-1 /bin/bash
+
+// SEND MESSAGES
+in container console run
+/bin/kafka-console-producer --topic messages --bootstrap-server localhost:9092 --property "parse.key=true" --property "key.separator=="
+
+Pattern
+KEY=VALUE
+key - string
+value - json
+
+example
+
+1={"userId":1,"recipientId":2,"message": "some old message", "timeStamp" : "2025-01-01"}
+
+// BLOCK USERS
+in container console run
+/bin/kafka-console-producer --topic blocked_users --bootstrap-server localhost:9092 --property "parse.key=true" --property "key.separator=="
+
+Pattern
+KEY=VALUE
+key - long
+value - long
+
+example
+
+1=2
+
+// BLOCK WORDS
+in container console run
+/bin/kafka-console-producer --topic blocked_words --bootstrap-server localhost:9092 --property "parse.key=true" --property "key.separator=="
+
+Pattern
+KEY=VALUE
+key - string
+value - string
+
+example
+
+some=1
+
+Script to check blocking users
+
+1. Send message 1={"userId":1,"recipientId":2,"message": "some old message", "timeStamp" : "2025-01-01"}
+	1.1 Check kafka-ui message appeared in messages and filtered_messages topic
+2. Block user 1=2
+	2.1 Check kafka-ui message appeared in blocked_users topic
+3. Send message 1={"userId":1,"recipientId":2,"message": "some old message", "timeStamp" : "2025-01-01"} once again
+	3.1 Check kafka-ui message appeared in messages , but not in filtered_messages topic
+	
+Script to check blocked words
+
+1. Send message 1={"userId":1,"recipientId":3,"message": "some old message", "timeStamp" : "2025-01-01"}
+	1.1 Check kafka-ui message appeared in messages and filtered_messages topic
+2. Block word some=1
+	2.1 Check kafka-ui message appeared in blocked_words topic
+3. Send message 1={"userId":1,"recipientId":3,"message": "some old message", "timeStamp" : "2025-01-01"}
+	3.1 Check kafka-ui message appeared in messages and filtered_messages (but with censored word "some") topic
+4. Unblock word some=
+	4.1 Check kafka-ui message appeared in messages and filtered_messages and equals again topic
