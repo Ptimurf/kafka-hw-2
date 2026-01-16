@@ -1,5 +1,6 @@
 package com.example.hw_2;
 
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.apache.kafka.streams.KafkaStreams;
@@ -19,6 +20,11 @@ public class AppRunner implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         kafkaStreams.start();
+    }
+
+    @PreDestroy
+    public void preDestroy() {
+        kafkaStreams.close();
     }
 
 }

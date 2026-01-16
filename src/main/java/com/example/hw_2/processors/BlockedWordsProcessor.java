@@ -12,6 +12,7 @@ import static com.example.hw_2.config.KafkaConfig.BLOCKED_WORDS_STORE;
 public class BlockedWordsProcessor implements Processor<String, MessageDto, String, MessageDto> {
 
     private ProcessorContext<String, MessageDto> context;
+    private static final String STRING_REPLACE = "***";
 
     @Override
     public void init(ProcessorContext<String, MessageDto> context) {
@@ -24,15 +25,22 @@ public class BlockedWordsProcessor implements Processor<String, MessageDto, Stri
         if (record.value() == null || ObjectUtils.isEmpty(record.value().getMessage())) {
             context.forward(record);
         } else {
-            String newMessage = "";
-            for (String word : record.value().getMessage().split(" ")) {
+            StringBuilder stringBuilder = new StringBuilder();
+            String[] words = record.value().getMessage().split(" ");
+            if (words.length > 0) {
+                stringBuilder.append(words[0]);
+            }
+            for (int i = 1; i < words.length; i++) {
+                String word = words[i];
                 if (stateStore.get(word) == null) {
-                    newMessage += " " + word;
+                    stringBuilder.append(" ");
+                    stringBuilder.append(word);
                 } else {
-                    newMessage += " " + "***";
+                    stringBuilder.append(" ");
+                    stringBuilder.append(STRING_REPLACE);
                 }
             }
-            record.value().setMessage(newMessage);
+            record.value().setMessage(stringBuilder.toString());
             context.forward(record);
         }
     }
